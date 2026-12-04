@@ -2,10 +2,10 @@
   "use strict";
   var root = document.documentElement;
   var page = document.body.dataset.page;
-  var metricsTimer;
+  var metricsTimer, metricsRequest;
 
   function all(selector) { return Array.prototype.slice.call(document.querySelectorAll(selector)); }
-  function setText(selector, value) { all(selector).forEach(function (node) { node.textContent = value; }); }
+  function setText(selector, value) { all(selector).forEach(function (node) { if (node.textContent !== String(value)) node.textContent = value; }); }
   function formatBytes(bytes) {
     var value = Number(bytes);
     if (!Number.isFinite(value) || value < 0) return "--";
@@ -35,9 +35,26 @@
   function writeCache(key, payload) {
     try { localStorage.setItem("legendz-cache:" + key, JSON.stringify({ savedAt: Date.now(), payload: payload })); } catch (_) {}
   }
-  function setServerState(online) {
-    setText("[data-server-state]", online ? "Operacional" : "Indisponível");
-    all("[data-server-light]").forEach(function (node) { node.classList.toggle("is-offline", !online); });
+  var serverStates = {
+    online: { label: "Operacional", badge: "ONLINE" },
+    offline: { label: "TeamSpeak indisponível", badge: "OFFLINE" },
+    unknown: { label: "Não foi possível verificar", badge: "SEM SINAL" }
+  };
+  function setServerState(state) {
+    var presentation = serverStates[state];
+    setText("[data-server-state]", presentation.label);
+    setText("[data-server-badge]", presentation.badge);
+    all("[data-server-light], [data-server-badge]").forEach(function (node) {
+      node.classList.toggle("is-offline", state === "offline");
+      node.classList.toggle("is-unverified", state === "unknown");
+    });
+  }
+  function clearLiveMetrics() {
+    setText("[data-slots]", "—");
+    setText("[data-uptime]", "—");
+    setText("[data-download]", "—");
+    setText("[data-upload]", "—");
+    all("[data-occupancy]").forEach(function (node) { node.style.width = "0%"; });
   }
   function renderStatusHistory(history) {
     if (!history) return;
@@ -87,13 +104,25 @@
     }
   }
   function updateMetrics() {
-    return requestJson("/salas/api/status", 8000).then(function (payload) {
-      writeCache("status", payload);
-      var metrics = payload && payload.teamSpeakOnline && payload.metrics;
-      setServerState(Boolean(metrics));
+    if (metricsRequest) return metricsRequest;
+    metricsRequest = requestJson("/salas/api/status", 8000).then(function (payload) {
+      if (!payload || payload.ok !== true || typeof payload.teamSpeakOnline !== "boolean") {
+        throw new Error("Estado inválido");
+      }
+      var metrics = payload.metrics;
+      if (payload.teamSpeakOnline && (!metrics || !Number.isFinite(metrics.slotsUsed) || !Number.isFinite(metrics.slotsTotal))) {
+        throw new Error("Sem métricas válidas");
+      }
+      if (payload.teamSpeakOnline) writeCache("status", payload);
+      setServerState(payload.teamSpeakOnline ? "online" : "offline");
       all("[data-maintenance]").forEach(function (node) { node.hidden = !payload.maintenance || !payload.maintenance.enabled; });
       if (payload.maintenance && payload.maintenance.enabled) setText("[data-maintenance-message]", payload.maintenance.message || "O painel de salas está temporariamente indisponível.");
-      if (!metrics) throw new Error("Sem métricas");
+      if (!payload.teamSpeakOnline) {
+        clearLiveMetrics();
+        renderStatusHistory(payload.history);
+        setText("[data-updated]", relativeTime(payload.fetchedAt));
+        return;
+      }
       setText("[data-slots]", metrics.slotsUsed + "/" + metrics.slotsTotal);
       var days = Math.floor(Number(metrics.uptimeSeconds) / 86400);
       setText("[data-uptime]", days + (days === 1 ? " dia" : " dias"));
@@ -105,8 +134,34 @@
         node.style.width = percent + "%";
       });
       renderStatusHistory(payload.history);
-    }).catch(function () { setServerState(false); setText("[data-updated]", "Sem resposta"); })
-      .finally(function () { document.body.classList.remove("is-loading-data"); });
+    }).catch(function () {
+      setServerState("unknown");
+      clearLiveMetrics();
+      setText("[data-updated]", "Sem resposta");
+      return false;
+    }).finally(function () {
+      metricsRequest = null;
+      document.body.classList.remove("is-loading-data");
+    });
+    return metricsRequest;
+  }
+  function startStatusPolling() {
+    if (!document.hidden) updateMetrics();
+    if (!metricsTimer) metricsTimer = setInterval(function () { if (!document.hidden) updateMetrics(); }, 30000);
+  }
+  function setupStatusRefresh() {
+    var button = document.querySelector("[data-status-refresh]");
+    if (!button) return;
+    button.hidden = false;
+    button.addEventListener("click", async function () {
+      if (button.disabled) return;
+      button.disabled = true;
+      setText("[data-status-notice]", "A verificar o estado…");
+      try {
+        var result = await updateMetrics();
+        setText("[data-status-notice]", result === false ? "Sem resposta. Tenta novamente dentro de instantes." : "Verificação concluída.");
+      } finally { button.disabled = false; }
+    });
   }
   function setupTheme() {
     all("[data-theme-toggle]").forEach(function (button) {
@@ -124,6 +179,25 @@
       });
     });
   }
+function setupTeamSpeakCopy() {
+    var button = document.querySelector("[data-teamspeak-copy]");
+    var address = document.querySelector("[data-teamspeak-address]");
+    var status = document.querySelector("[data-teamspeak-copy-status]");
+    if (!button || !address || !status || !navigator.clipboard ||
+        typeof navigator.clipboard.writeText !== "function") return;
+
+    button.hidden = false;
+    button.addEventListener("click", async function () {
+      status.textContent = "";
+      try {
+        await navigator.clipboard.writeText(address.textContent.trim());
+        status.textContent = "Endereço copiado.";
+      } catch (_) {
+        status.textContent = "Não foi possível copiar. Seleciona o endereço acima e copia-o manualmente.";
+      }
+    });
+  }
+
   function setupRadio() {
     var audio = document.querySelector("[data-radio]");
     if (!audio) return;
@@ -151,19 +225,29 @@
     var pagination = document.querySelector("[data-ban-pagination]");
     var previous = document.querySelector("[data-ban-prev]");
     var next = document.querySelector("[data-ban-next]");
-    var bans = [], pageIndex = 0, pageSize = 15;
+    var clear = document.querySelector("[data-ban-clear]");
+    var retry = document.querySelector("[data-ban-retry]");
+    var bans = [], pageIndex = 0, pageSize = 15, hasRecords = false, loading = false;
+    var cellLabels = ["Utilizador", "Motivo", "Staff", "Aplicado", "Expiração"];
+    function searchKey(value) {
+      return String(value || "").normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase("pt-PT");
+    }
     function usePayload(payload, cached) {
-      bans = Array.isArray(payload && payload.bans) ? payload.bans : [];
+      bans = payload.bans;
+      hasRecords = true;
       setText("[data-ban-count]", String(bans.length).padStart(2, "0"));
       setText("[data-ban-summary]", bans.length === 1 ? "1 ban ativo" : bans.length + " bans ativos");
       setText("[data-ban-updated]", cached ? "A mostrar a última leitura guardada" : "Atualizado " + relativeTime(payload.fetchedAt).toLowerCase());
       render();
     }
     function render() {
-      var query = search.value.trim().toLocaleLowerCase("pt-PT");
+      var query = searchKey(search.value.trim());
       var durationFilter = filter ? filter.value : "all";
+      var filtersActive = Boolean(search.value || durationFilter !== "all");
+      if (clear) clear.hidden = !filtersActive;
+      if (!hasRecords) return;
       var visible = bans.filter(function (item) {
-        var matchesQuery = [item.name, item.reason, item.staff].join(" ").toLocaleLowerCase("pt-PT").includes(query);
+        var matchesQuery = searchKey([item.name, item.reason, item.staff].join(" ")).includes(query);
         var matchesDuration = durationFilter === "all" || (durationFilter === "permanent" && item.permanent) || (durationFilter === "temporary" && !item.permanent);
         return matchesQuery && matchesDuration;
       });
@@ -175,7 +259,9 @@
         var emptyRow = document.createElement("tr"), emptyCell = document.createElement("td");
         emptyCell.colSpan = 5;
         emptyCell.className = "records-empty";
-        emptyCell.textContent = query ? "Nenhum registo corresponde à pesquisa." : "Não existem bans ativos.";
+        emptyRow.setAttribute("role", "row");
+        emptyCell.setAttribute("role", "cell");
+        emptyCell.textContent = filtersActive ? "Nenhum registo corresponde aos filtros." : "Não existem bans ativos.";
         emptyRow.appendChild(emptyCell);
         rows.appendChild(emptyRow);
         if (pagination) pagination.hidden = true;
@@ -184,16 +270,25 @@
       }
       pageItems.forEach(function (item) {
         var row = document.createElement("tr");
+        row.setAttribute("role", "row");
         [item.name, item.reason, item.staff, formatDate(item.createdAt), item.permanent ? "Permanente" : formatDate(item.expiresAt)].forEach(function (value, index) {
           var cell = document.createElement("td");
-          cell.textContent = value;
+          cell.setAttribute("role", "cell");
+          var label = document.createElement("span");
+          label.className = "record-mobile-label";
+          label.setAttribute("aria-hidden", "true");
+          label.textContent = cellLabels[index];
+          var content = document.createElement("span");
+          content.className = "record-value";
+          content.textContent = value;
+          cell.append(label, content);
           if (index === 0) {
             cell.className = "record-user";
             if (Number(item.technicalRecords) > 1) {
               var grouped = document.createElement("small");
               grouped.className = "record-grouped";
               grouped.textContent = item.technicalRecords + " registos técnicos agrupados";
-              cell.appendChild(grouped);
+              content.appendChild(grouped);
             }
           }
           if (index === 4 && item.permanent) cell.className = "record-permanent";
@@ -211,29 +306,52 @@
     if (filter) filter.addEventListener("change", function () { pageIndex = 0; render(); });
     if (previous) previous.addEventListener("click", function () { pageIndex = Math.max(0, pageIndex - 1); render(); });
     if (next) next.addEventListener("click", function () { pageIndex += 1; render(); });
+    if (clear) clear.addEventListener("click", function () {
+      search.value = "";
+      if (filter) filter.value = "all";
+      pageIndex = 0;
+      search.focus();
+      render();
+    });
+    function loadBans() {
+      if (loading) return;
+      loading = true;
+      if (retry) retry.disabled = true;
+      setText("[data-ban-updated]", "A atualizar…");
+      return requestJson("/salas/api/bans", 8000).then(function (payload) {
+        if (!payload || !Array.isArray(payload.bans)) throw new Error("Registos inválidos");
+        writeCache("bans", payload);
+        usePayload(payload, false);
+        if (retry) { if (document.activeElement === retry) search.focus(); retry.hidden = true; }
+      }).catch(function () {
+        if (retry) retry.hidden = false;
+        if (hasRecords) { setText("[data-ban-updated]", "Sem ligação. A mostrar a última leitura guardada."); return; }
+        setText("[data-ban-summary]", "Serviço indisponível");
+        setText("[data-ban-updated]", "Não foi possível sincronizar");
+        setText("[data-ban-visible]", "Registos indisponíveis");
+        rows.replaceChildren();
+        var row = document.createElement("tr"), cell = document.createElement("td");
+        row.setAttribute("role", "row"); cell.setAttribute("role", "cell");
+        cell.colSpan = 5; cell.className = "records-empty"; cell.textContent = "Não foi possível obter os registos. Usa Voltar a tentar para repetir a consulta.";
+        row.appendChild(cell); rows.appendChild(row);
+      }).finally(function () {
+        loading = false;
+        if (retry) retry.disabled = false;
+        document.body.classList.remove("is-loading-data");
+      });
+    }
+    if (retry) retry.addEventListener("click", loadBans);
     var cached = readCache("bans", 60 * 60 * 1000);
-    if (cached) usePayload(cached, true);
-    requestJson("/salas/api/bans", 8000).then(function (payload) {
-      writeCache("bans", payload);
-      usePayload(payload, false);
-    }).catch(function () {
-      if (cached) { setText("[data-ban-updated]", "Sem ligação · última leitura guardada"); return; }
-      setText("[data-ban-summary]", "Serviço indisponível");
-      setText("[data-ban-updated]", "Não foi possível sincronizar");
-      rows.replaceChildren();
-      var row = document.createElement("tr"), cell = document.createElement("td");
-      cell.colSpan = 5; cell.className = "records-empty"; cell.textContent = "Não foi possível obter os registos. Tenta novamente dentro de instantes.";
-      row.appendChild(cell); rows.appendChild(row);
-    }).finally(function () { document.body.classList.remove("is-loading-data"); });
+    if (cached && Array.isArray(cached.bans)) usePayload(cached, true);
+    loadBans();
   }
 
   setupTheme();
   setText("[data-year]", new Date().getFullYear());
   if (page === "home" || page === "status") {
     var cachedStatus = readCache("status", 60 * 60 * 1000);
-    if (cachedStatus && cachedStatus.metrics) {
+    if (page === "status" && cachedStatus && cachedStatus.teamSpeakOnline && cachedStatus.metrics) {
       var cachedMetrics = cachedStatus.metrics;
-      setServerState(Boolean(cachedStatus.teamSpeakOnline));
       setText("[data-slots]", cachedMetrics.slotsUsed + "/" + cachedMetrics.slotsTotal);
       setText("[data-uptime]", Math.floor(Number(cachedMetrics.uptimeSeconds) / 86400) + " dias");
       setText("[data-download]", formatBytes(cachedMetrics.bytesDownloaded));
@@ -241,9 +359,13 @@
       setText("[data-updated]", "Última leitura guardada");
       renderStatusHistory(cachedStatus.history);
     }
-    updateMetrics(); metricsTimer = setInterval(updateMetrics, 30000);
+    startStatusPolling();
+    addEventListener("pageshow", function (event) { if (event.persisted) startStatusPolling(); });
+    document.addEventListener("visibilitychange", function () { if (!document.hidden) updateMetrics(); });
   }
+  if (page === "home" || page === "status") setupTeamSpeakCopy();
   if (page === "home") setupRadio();
+  if (page === "status") setupStatusRefresh();
   if (page === "bans") setupBans();
-  addEventListener("pagehide", function () { if (metricsTimer) clearInterval(metricsTimer); });
+  addEventListener("pagehide", function () { if (metricsTimer) { clearInterval(metricsTimer); metricsTimer = null; } });
 }());

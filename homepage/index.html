@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="pt" data-theme="dark">
+<html lang="pt-PT" data-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -10,17 +10,18 @@
   <title>LegendZ Community</title>
   <link rel="icon" href="/salas/assets/favicon.svg" type="image/svg+xml">
   <script src="/legendz-theme.js?v=6"></script>
-  <link rel="stylesheet" href="/legendz.css?v=8">
+  <link rel="stylesheet" href="/legendz.css?v=11">
 </head>
 <body class="is-loading-data" data-page="home">
+  <a class="skip-to-content" href="#conteudo">Saltar para o conteúdo</a>
   <header class="site-header">
     <a class="brand" href="/" aria-label="LegendZ Community, início"><span class="brand-mark">LZ</span><span><strong>LegendZ</strong><small>Community Network</small></span></a>
     <nav class="site-nav" aria-label="Navegação principal">
-      <a class="is-active" href="/">Início</a><a href="/status/">Estado</a><a href="/bans/">Bans</a><a href="/salas/">Painel</a>
+      <a class="is-active" aria-current="page" href="/">Início</a><a href="/status/">Estado</a><a href="/bans/">Bans</a><a href="/salas/">Painel</a>
     </nav>
     <button class="theme-button" type="button" data-theme-toggle aria-label="Ativar modo claro" title="Alternar tema"><span aria-hidden="true">◐</span><span>Tema</span></button>
   </header>
-  <main>
+  <main id="conteudo" tabindex="-1">
     <section class="hero-stage">
       <div class="hero-copy">
         <p class="kicker"><span class="live-dot"></span> REDE DA COMUNIDADE</p>
@@ -28,21 +29,22 @@
         <p class="lead">Um ponto de encontro para jogar, conversar e gerir o teu espaço no TeamSpeak.</p>
         <div class="hero-actions">
           <a class="action primary" href="ts3server://ts.legendzcommunity.com?port=19790"><span aria-hidden="true">↗</span> Entrar no TeamSpeak</a>
+          <button class="action secondary" type="button" data-teamspeak-copy aria-describedby="team-speak-address-help" hidden>Copiar endereço</button>
           <a class="action secondary" href="/salas/"><span aria-hidden="true">＋</span> Criar uma sala</a>
         </div>
+        <p class="team-speak-address" id="team-speak-address-help">
+          Se a aplicação não abrir, usa <code data-teamspeak-address>ts.legendzcommunity.com:19790</code> em Ligações → Ligar no TeamSpeak.
+        </p>
+        <p class="team-speak-copy-status" data-teamspeak-copy-status role="status"></p>
       </div>
       <div class="network-visual" aria-label="Ligação ao servidor LegendZ">
         <div class="visual-orbit orbit-one"></div><div class="visual-orbit orbit-two"></div>
-        <div class="network-core"><span>LZ</span><small>ONLINE</small></div>
+        <div class="network-core"><span>LZ</span><small data-server-badge class="is-unverified" aria-hidden="true">A VERIFICAR</small></div>
         <span class="node node-a">VOICE</span><span class="node node-b">ROOMS</span><span class="node node-c">RADIO</span>
       </div>
       <div class="hero-status" aria-live="polite">
-        <div class="status-identity"><span class="status-light" data-server-light></span><span><small>TEAMSPEAK</small><strong data-server-state>A verificar</strong></span></div>
-        <div><small>UTILIZADORES</small><strong data-slots>--/--</strong></div>
-        <div><small>UPTIME</small><strong data-uptime>--</strong></div>
-        <div><small>TRÁFEGO ↓</small><strong data-download>--</strong></div>
-        <div><small>TRÁFEGO ↑</small><strong data-upload>--</strong></div>
-        <div class="status-sync"><small>ATUALIZADO</small><strong data-updated>Agora</strong></div>
+        <div class="status-identity"><span class="status-light is-unverified" data-server-light></span><span><small>TEAMSPEAK</small><strong data-server-state>A verificar</strong></span></div>
+        <div><small>UTILIZADORES LIGADOS</small><strong data-slots>—</strong></div>
       </div>
     </section>
     <section class="section-shell service-section" aria-labelledby="services-title">
@@ -53,6 +55,10 @@
         <a class="service-card" href="/bans/"><span class="service-code">03 / TRUST</span><h3>Lista de bans</h3><p>Informação disciplinar pública, organizada e atualizada a partir do servidor.</p><span class="service-link">Consultar lista <b>↗</b></span></a>
       </div>
     </section>
+    <section class="section-shell getting-started" aria-labelledby="getting-started-title">
+      <div class="section-heading"><div><p class="kicker">PRIMEIRA VEZ?</p><h2 id="getting-started-title">Da ligação à tua sala</h2></div></div>
+      <ol class="start-steps"><li><strong>Liga-te ao TeamSpeak</strong><p>Abre o cliente e usa o endereço indicado nesta página.</p></li><li><strong>Confirma a tua identidade</strong><p>Abre o <a href="/salas/">painel de salas</a> e pede um código. Vais recebê-lo por mensagem privada no TeamSpeak.</p></li><li><strong>Cria o teu espaço</strong><p>Escolhe o nome da sala e, se precisares, configura até quatro subsalas.</p></li></ol>
+    </section>
     <section class="section-shell community-band">
       <div><p class="kicker">SOBRE A COMUNIDADE</p><h2>Jogar acompanhado sabe melhor.</h2><p>A LegendZ reúne jogadores num ambiente moderado e organizado, com canais para diferentes jogos e espaço para cada grupo construir a sua casa.</p></div>
       <div class="radio-console">
@@ -62,6 +68,6 @@
     </section>
   </main>
   <footer class="site-footer"><a class="brand footer-brand" href="/"><span class="brand-mark">LZ</span><span><strong>LegendZ</strong><small>Community Network</small></span></a><p>Copyright © <span data-year></span> realizado com <span class="heart">♥</span> por <a href="https://steamcommunity.com/id/mazarati21" target="_blank" rel="noreferrer">Mazarati</a> · <a href="https://legendzcommunity.com/">legendzcommunity.com</a></p></footer>
-  <script src="/legendz.js?v=8" defer></script>
+  <script src="/legendz.js?v=11" defer></script>
 </body>
 </html>
