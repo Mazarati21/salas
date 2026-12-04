@@ -230,6 +230,70 @@ function RoomTree({ room, open, setOpen, onUpdate, onDelete, busy, enabled, conf
   return <section className="panel tree-panel" id="room-manager"><div className="panel-top"><div><p className="eyebrow">Estrutura ativa</p><h2>A tua sala</h2></div>{room && <span className="manage-room-hint"><i aria-hidden="true">✎</i> Usa o botão para editar nomes e passes</span>}</div><div className="tree-body">{!room && <div className="empty-tree"><strong>Nenhuma sala ativa</strong><span>A sala criada aparece aqui e no TeamSpeak.</span></div>}{room && <RoomCard room={room} isOpen={open} setOpen={() => setOpen(!open)} onUpdate={onUpdate} onDelete={onDelete} busy={busy} enabled={enabled} confirmAction={confirmAction} />}<div className="temporary-block"><div className="protected-line">━</div><strong>SALAS TEMPORÁRIAS</strong><span>═════════════════════</span></div></div></section>;
 }
 
+
+const inviteChannelPattern = /^[1-9][0-9]{0,14}$/;
+const teamSpeakHost = "ts.legendzcommunity.com";
+const teamSpeakPort = 19790;
+const teamSpeakAddress = teamSpeakHost + ":" + teamSpeakPort;
+
+function validInviteChannel(value) {
+  const cid = String(value ?? "");
+  return inviteChannelPattern.test(cid) ? cid : "";
+}
+
+function RoomInvite({ room }) {
+  const [picked, setPicked] = useState("");
+  const [feedback, setFeedback] = useState("");
+  const [copying, setCopying] = useState(false);
+  const inputRef = useRef(null);
+  const options = room.channels.filter((channel) => validInviteChannel(channel.cid));
+  const selected = options.find((channel) => String(channel.cid) === picked) || options.find((channel) => !channel.passwordProtected) || options[0];
+  if (!selected) return null;
+  const link = new URL(appBasePath + "/#convite=" + validInviteChannel(selected.cid), window.location.origin).href;
+
+  async function copyInvite() {
+    if (copying) return;
+    setCopying(true);
+    setFeedback("");
+    try {
+      await navigator.clipboard.writeText(link);
+      setFeedback("Convite copiado.");
+    } catch {
+      inputRef.current?.focus();
+      inputRef.current?.select();
+      setFeedback("Não consegui copiar automaticamente. Copia a ligação selecionada.");
+    } finally { setCopying(false); }
+  }
+
+  return <section className="room-invite" aria-labelledby="room-invite-title">
+    <h4 id="room-invite-title">Convida amigos</h4>
+    <label className="field"><span>Subsala a partilhar</span><select value={String(selected.cid)} disabled={copying} onChange={(event) => { setPicked(event.target.value); setFeedback(""); }}>
+      {options.map((channel) => <option key={String(channel.cid)} value={String(channel.cid)}>{channel.name}{channel.passwordProtected ? " (protegida)" : ""}</option>)}
+    </select></label>
+    <div className="room-invite-controls"><label className="field"><span>Ligação de convite</span><input ref={inputRef} readOnly value={link} onFocus={(event) => event.target.select()} spellCheck={false} /></label>
+      <button className="secondary-button" type="button" onClick={copyInvite} disabled={copying}>{copying ? "A copiar…" : "Copiar convite"}</button></div>
+    <p>{selected.passwordProtected ? "Esta subsala continua protegida. Partilha a palavra-passe à parte, se quiseres dar acesso." : "O link abre um convite para esta subsala no TeamSpeak."}</p>
+    <p className="room-invite-feedback" role="status">{feedback}</p>
+  </section>;
+}
+
+function InvitationPage({ fragment }) {
+  const cid = validInviteChannel(fragment.slice("#convite=".length));
+  const teamSpeakLink = "ts3server://" + teamSpeakHost + "?port=" + teamSpeakPort + "&cid=" + cid;
+  return <main className="app-shell invite-landing">
+    <a className="brand-lockup" href="/" aria-label="LegendZ Community, início"><span className="brand-mark">LZ</span><div><p className="eyebrow">LegendZ Community</p><strong>TeamSpeak</strong></div></a>
+    <section className="panel invite-landing-card">
+      <p className="eyebrow">Convite da comunidade</p>
+      <h1>{cid ? "Entra na subsala" : "Convite inválido"}</h1>
+      {cid ? <><p>Recebeste uma ligação para uma subsala da LegendZ. Se for protegida, o TeamSpeak vai pedir a palavra-passe.</p>
+        <a className="primary-button invite-join" href={teamSpeakLink}>Abrir no TeamSpeak</a>
+        <p>Se o cliente não abrir, liga-te manualmente a <code>{teamSpeakAddress}</code> e pede ao anfitrião o nome da subsala.</p></> :
+        <p>Pede a quem te convidou para enviar a ligação novamente.</p>}
+      <a href="/">Voltar à LegendZ Community</a>
+    </section>
+  </main>;
+}
+
 function RoomCard({ room, isOpen, setOpen, onUpdate, onDelete, busy, enabled, confirmAction }) {
   const [title, setTitle] = useState(room.title);
   const draftChannels = () => room.channels.map((channel, index) => ({ ...channel, name: channel.name || channelNames[index], passwordAction: "keep", password: "" }));
@@ -270,6 +334,7 @@ function RoomCard({ room, isOpen, setOpen, onUpdate, onDelete, busy, enabled, co
     </div>
     {room.autoExpire ? <div className={`room-expiry ${expiryTone}`}><div><span>Prazo de atividade</span><strong>{remainingDays} {remainingDays === 1 ? "dia restante" : "dias restantes"}</strong></div><small>Renova ao entrares numa subsala · expira {formatDate(room.expiresAt)}</small><div className="room-expiry-track" aria-hidden="true"><i style={{ width: `${expiryProgress}%` }} /></div></div> : <div className="legacy-room-note"><span aria-hidden="true">◇</span><div><strong>Sala histórica protegida</strong><small>Importada do painel anterior e excluída da eliminação automática.</small></div></div>}
     <div className="owner-channel-grid">{room.channels.map((channel, index) => <article key={channel.cid || index}><span className="owner-channel-index">0{index + 1}</span><div><strong>{channel.name}</strong><small>{channel.passwordProtected ? "Acesso protegido" : "Acesso livre"}</small></div><span className={`owner-channel-security ${channel.passwordProtected ? "is-locked" : ""}`} aria-label={channel.passwordProtected ? "Protegida por palavra-passe" : "Sem palavra-passe"}>{channel.passwordProtected ? "●" : "○"}</span></article>)}</div>
+    <RoomInvite key={room.id} room={room} />
     {isOpen && <form className="admin-panel owner-editor" id="owner-room-editor" onSubmit={submit}><div className="owner-editor-intro wide"><div><p className="eyebrow">Editor da estrutura</p><strong>Alterações aplicadas diretamente no TeamSpeak</strong></div><span>{channels.length} de 4 subsalas</span></div><label className="field wide"><span>Nome central / título</span><input value={title} onChange={(event) => setTitle(event.target.value)} maxLength="27" required disabled={!enabled} /></label><div className="channel-builder-head wide"><div><strong>Subsalas</strong><span>{channels.length} de 4</span></div><button className="add-channel-button" type="button" onClick={addChannel} disabled={!enabled || busy || channels.length >= 4}>+ Adicionar subsala</button></div>{channels.map((channel, index) => <div className="password-editor" key={channel.cid || `new-${index}`}><div className="channel-config-head"><strong>Subsala {index + 1}</strong><button className="remove-channel-button" type="button" onClick={() => removeChannel(index)} disabled={!enabled || busy || channels.length <= 1} aria-label={`Remover subsala ${index + 1}`} title="Remover subsala">×</button></div><label className="field"><span>Nome</span><input value={channel.name} onChange={(event) => updateChannel(index, { name: event.target.value })} maxLength="28" placeholder={channelNames[index]} required disabled={!enabled} /></label><label className="field"><span>Palavra-passe</span><select value={channel.passwordAction} onChange={(event) => updateChannel(index, { passwordAction: event.target.value, password: "" })} disabled={!enabled}><option value="keep">{channel.passwordProtected ? "Manter palavra-passe" : "Continuar sem palavra-passe"}</option><option value="change">{channel.passwordProtected ? "Definir nova palavra-passe" : "Adicionar palavra-passe"}</option>{channel.passwordProtected && <option value="remove">Remover palavra-passe</option>}</select></label>{channel.passwordAction === "change" && <label className="field"><span>Nova palavra-passe</span><input type="password" autoComplete="new-password" value={channel.password} onChange={(event) => updateChannel(index, { password: event.target.value })} maxLength="24" required placeholder="Até 24 caracteres" disabled={!enabled} /></label>}</div>)}<div className="admin-actions"><button className="primary-button" disabled={!enabled || busy}>{busy ? "A guardar..." : "Guardar alterações"}</button><button className="danger-button" type="button" disabled={!enabled || busy} onClick={async () => await confirmAction({ title: "Apagar sala permanente", message: `A sala e ${room.channels.length === 1 ? "a subsala" : "todas as subsalas"} serão removidas do TeamSpeak.`, confirmLabel: "Apagar sala", danger: true }) && onDelete(room)}>Apagar sala</button></div></form>}
   </article>;
 }
@@ -760,4 +825,13 @@ function App() {
   </main>{auth.authenticated && <nav className="mobile-command-bar" aria-label="Navegação rápida"><button type="button" onClick={() => navigateMobile("panel-top")}><span aria-hidden="true">⌂</span>Painel</button><button type="button" onClick={() => navigateMobile("groups-panel")}><span aria-hidden="true">#</span>Grupos</button><button type="button" onClick={() => navigateMobile(room ? "room-manager" : "room-creator")}><span aria-hidden="true">+</span>Sala</button>{auth.isAdmin && <button type="button" onClick={() => navigateMobile("admin")}><span aria-hidden="true">!</span>Admin{Boolean(adminData?.counts?.unreadAlerts) && <b>{adminData.counts.unreadAlerts}</b>}</button>}</nav>}<ToastRegion toast={toast} onClose={() => setToast(null)} /><ConfirmDialog dialog={confirmDialog} onResolve={resolveConfirm} /></>;
 }
 
-ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+function PanelEntry() {
+  const [fragment, setFragment] = useState(() => window.location.hash);
+  useEffect(() => {
+    const sync = () => setFragment(window.location.hash);
+    window.addEventListener("hashchange", sync);
+    return () => window.removeEventListener("hashchange", sync);
+  }, []);
+  return fragment.startsWith("#convite=") ? <InvitationPage fragment={fragment} /> : <App />;
+}
+ReactDOM.createRoot(document.getElementById("root")).render(<PanelEntry />);

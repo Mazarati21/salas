@@ -606,3 +606,19 @@ html[data-theme="dark"] .metric-strip > .admin-metric,html[data-theme="dark"] .a
 html[data-theme="dark"] .owner-room-card { box-shadow:0 20px 60px rgba(0,0,0,.26); }
 @media (max-width:980px) { .recovery-layout { grid-template-columns:1fr; }.recovery-form { grid-template-columns:1fr 1fr; }.recovery-form .primary-button { grid-column:1/-1; }.recovery-current { grid-column:1/-1; } }
 @media (max-width:650px) { .manage-room-hint { display:none; }.owner-room-command { flex-direction:column; padding:16px; }.owner-room-actions { width:100%; grid-template-columns:1fr; align-items:stretch; justify-items:stretch; }.owner-manage-button { width:100%; }.owner-room-metrics { grid-template-columns:1fr; }.owner-room-metrics > div { grid-template-columns:minmax(0,1fr) auto; align-items:center; border-right:0; border-bottom:1px solid var(--line); }.owner-room-metrics > div:last-child { border-bottom:0; }.owner-room-metrics small { grid-column:1/-1; }.owner-channel-grid { grid-template-columns:1fr; padding:12px; }.legacy-room-note { margin:12px 12px 0; }.owner-editor-intro { align-items:flex-start; flex-direction:column; }.recovery-layout { gap:12px; padding:14px; }.recovery-form { grid-template-columns:1fr; }.recovery-form .primary-button,.recovery-current { grid-column:1; }.recovery-current { grid-template-columns:1fr auto; }.recovery-current small { grid-column:1/-1; }.recovery-safeguards { display:grid; }.recovery-safeguards span { width:100%; box-sizing:border-box; } }
+
+.room-invite { display:grid; gap:9px; padding:16px 20px; border-top:1px solid var(--line); }
+.room-invite h4, .room-invite p { margin:0; }
+.room-invite p { color:var(--muted); font-size:.8rem; line-height:1.55; }
+.room-invite-controls { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:end; gap:9px; }
+.room-invite-controls input { min-width:0; width:100%; }
+.room-invite-controls button { min-height:44px; }
+.room-invite-feedback:empty { margin:0; height:0; }
+.invite-landing { max-width:680px; padding-bottom:40px; }
+.invite-landing > .brand-lockup { margin-bottom:18px; }
+.invite-landing-card { display:grid; justify-items:start; gap:16px; padding:clamp(20px,5vw,36px); }
+.invite-landing-card h1,.invite-landing-card p { margin:0; }
+.invite-landing-card p { line-height:1.65; }
+.invite-landing-card code { overflow-wrap:anywhere; }
+.invite-join { display:inline-flex; align-items:center; justify-content:center; text-decoration:none; min-height:44px; }
+@media (max-width:650px) { .room-invite { padding-inline:12px; } .room-invite-controls { grid-template-columns:minmax(0,1fr); } .room-invite-controls button { justify-self:stretch; } }
