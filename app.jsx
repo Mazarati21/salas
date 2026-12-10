@@ -452,7 +452,7 @@ function MaintenanceControl({ maintenance, busy, onSave }) {
 
 function BackupManager({ backups = [], busy, onCreate }) {
   return <section className="panel admin-section backups-section">
-    <div className="admin-section-head"><div><p className="eyebrow">Proteção de dados</p><h3>Backups SQLite</h3></div><button className="compact-action" type="button" disabled={Boolean(busy)} onClick={onCreate}>{busy === "backup:create" ? "A criar..." : "Criar backup"}</button></div>
+    <div className="admin-section-head"><div><p className="eyebrow">Proteção de dados</p><h3>Cópias de segurança</h3></div><button className="compact-action" type="button" disabled={Boolean(busy)} onClick={onCreate}>{busy === "backup:create" ? "A criar..." : "Criar backup"}</button></div>
     <div className="backup-list">{backups.map((backup) => <div className="backup-row" key={backup.file}><span className={`backup-state is-${backup.integrity}`} aria-hidden="true">{backup.integrity === "ok" ? "✓" : "!"}</span><span><strong>{backup.manual ? "Backup manual" : "Backup automático"}</strong><small>{formatDate(backup.createdAt)} · {formatBytes(backup.bytes)}</small></span><a className="download-button" href={`${appBasePath}/api/admin/backups/download?file=${encodeURIComponent(backup.file)}`} download={backup.file} title="Descarregar backup">↓</a></div>)}{!backups.length && <p className="empty-admin-row">Ainda não existem backups disponíveis.</p>}</div>
   </section>;
 }
@@ -493,9 +493,9 @@ function RoomOperations({ rooms = [], canManage, busy, onDeleteRoom, onImportRoo
     return matchesFilter && matchesQuery;
   });
   return <section className="panel admin-section rooms-section" id="admin-rooms">
-    <div className="admin-section-head"><div><p className="eyebrow">TeamSpeak</p><h3>Salas permanentes</h3></div><div className="alerts-head-actions"><span className="badge">{rooms.length}</span>{canManage && <button className="compact-action" type="button" disabled={Boolean(busy)} onClick={async () => await confirmAction({ title: "Importar salas antigas", message: "O painel vai procurar estruturas compatíveis acima das salas temporárias e associá-las ao respetivo Channel Admin. Nenhum canal será alterado ou apagado.", confirmLabel: "Importar salas" }) && onImportRooms()}>{busy === "rooms:import" ? "A procurar..." : "Importar antigas"}</button>}</div></div>
+    <div className="admin-section-head"><div><p className="eyebrow">TeamSpeak</p><h3>Salas permanentes</h3></div><div className="alerts-head-actions"><span className="badge">{rooms.length}</span>{canManage && <button className="compact-action" type="button" disabled={Boolean(busy)} onClick={async () => await confirmAction({ title: "Importar salas antigas", message: "O painel vai procurar estruturas compatíveis acima das salas temporárias e associá-las ao respetivo Channel Admin. Nenhum canal será alterado ou apagado.", confirmLabel: "Importar salas" }) && onImportRooms()}>{busy === "rooms:import" ? "A procurar..." : "Importar salas antigas"}</button>}</div></div>
     <div className="room-tools"><label className="admin-search"><span aria-hidden="true">⌕</span><input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Pesquisar sala, proprietário ou DB ID" aria-label="Pesquisar salas permanentes" /></label><div className="room-filter-bar" role="group" aria-label="Filtrar salas">{filters.map((item) => <button type="button" key={item.key} className={filter === item.key ? "is-active" : ""} onClick={() => setFilter(item.key)}>{item.label}</button>)}</div></div>
-    <div className="room-status-list">{visible.map((item) => { const tone = !item.synchronized ? "is-danger" : item.autoExpire && item.remainingDays <= 7 ? "is-warning" : "is-success"; const status = !item.synchronized ? "Rever" : item.autoExpire && item.remainingDays <= 7 ? `${item.remainingDays} d` : "Ativa"; return <div key={item.id}><span><strong>{item.title}</strong><small>{item.creator?.nickname || "Utilizador"} · {item.channelCount} canais · atividade {item.inactivityDays === 0 ? "hoje" : `há ${item.inactivityDays} d`}</small></span><span className="room-admin-controls"><span className={`status-chip ${tone}`}>{status}</span>{canManage && <button className="table-action is-danger" type="button" disabled={Boolean(busy)} onClick={async () => await confirmAction({ title: "Apagar sala permanente", message: `A sala “${item.title}” e os respetivos canais serão removidos do TeamSpeak.`, confirmLabel: "Apagar sala", danger: true }) && onDeleteRoom(item)}>{busy === `room:${item.id}` ? "A apagar..." : "Apagar"}</button>}</span></div>; })}{!visible.length && <p className="empty-admin-row">Não existem salas neste filtro.</p>}</div>
+    <div className="room-status-list">{visible.map((item) => { const tone = !item.synchronized ? "is-danger" : item.autoExpire && item.remainingDays <= 7 ? "is-warning" : "is-success"; const status = !item.synchronized ? "Rever" : item.autoExpire && item.remainingDays <= 7 ? `${item.remainingDays} d` : "Ativa"; return <div key={item.id}><span><strong>{item.title}</strong><small>{item.creator?.nickname || "Utilizador"} · {item.channelCount} canais · atividade {item.inactivityDays === 0 ? "hoje" : `há ${item.inactivityDays} d`}</small></span><span className="room-admin-controls"><span className={`status-chip ${tone}`}>{status}</span>{canManage && <details className="admin-room-actions"><summary aria-label={"Gerir " + item.title}>Gerir</summary><button className="table-action is-danger" type="button" disabled={Boolean(busy)} onClick={async () => await confirmAction({ title: "Remover sala permanente", message: `A sala “${item.title}” e os respetivos canais serão removidos do TeamSpeak.`, confirmLabel: "Remover sala", danger: true }) && onDeleteRoom(item)}>{busy === `room:${item.id}` ? "A remover…" : "Remover sala"}</button></details>}</span></div>; })}{!visible.length && <p className="empty-admin-row">Não existem salas neste filtro.</p>}</div>
   </section>;
 }
 
@@ -543,13 +543,14 @@ function AdminAlerts({ alerts = [], onRead, onNote, busy }) {
   const filtered = alerts.filter((alert) => filter === "all" || (filter === "new" && !alert.read) || (filter === "active" && alert.active) || (filter === "resolved" && !alert.active));
   const filters = [{ key: "new", label: "Novas", count: unread.length }, { key: "active", label: "Ativas", count: active.length }, { key: "resolved", label: "Resolvidas", count: alerts.length - active.length }, { key: "all", label: "Todas", count: alerts.length }];
   return <section className="panel admin-section alerts-section" id="admin-alerts">
-    <div className="admin-section-head alerts-head"><div><p className="eyebrow">Caixa da staff</p><h3>Notificações operacionais</h3></div><div className="alerts-head-actions"><span className={`status-chip ${active.length ? "is-danger" : "is-success"}`}>{active.length ? `${active.length} ${active.length === 1 ? "ativo" : "ativos"}` : "Sem alertas"}</span>{unread.length > 0 && <button className="mark-all-button" type="button" disabled={Boolean(busy)} onClick={() => onRead(null)}>{busy === "alerts:all" ? "A guardar..." : `Marcar ${unread.length} como lida${unread.length === 1 ? "" : "s"}`}</button>}</div></div>
+    <div className="admin-section-head alerts-head"><div><p className="eyebrow">Equipa de administração</p><h3>Notificações operacionais</h3></div><div className="alerts-head-actions"><span className={`status-chip ${active.length ? "is-danger" : "is-success"}`}>{active.length ? `${active.length} ${active.length === 1 ? "ativo" : "ativos"}` : "Sem alertas"}</span>{unread.length > 0 && <button className="mark-all-button" type="button" disabled={Boolean(busy)} onClick={() => onRead(null)}>{busy === "alerts:all" ? "A guardar..." : `Marcar ${unread.length} como lida${unread.length === 1 ? "" : "s"}`}</button>}</div></div>
     <div className="alert-filter-bar" role="group" aria-label="Filtrar notificações">{filters.map((item) => <button type="button" key={item.key} className={filter === item.key ? "is-active" : ""} onClick={() => setFilter(item.key)}><span>{item.label}</span><b>{item.count}</b></button>)}</div>
-    <div className="alerts-list">{filtered.map((alert) => <article className={`admin-alert is-${alert.severity} ${alert.active ? "is-active" : "is-resolved"} ${alert.read ? "is-read" : "is-unread"}`} key={alert.id}><span className="admin-alert-mark" aria-hidden="true">{alert.active ? "!" : "✓"}</span><div><span className="alert-title-line"><strong>{alert.type === "query" ? "ServerQuery" : alert.type === "security" ? "Segurança" : alert.type === "maintenance" ? "Manutenção" : "Sincronização"}</strong>{!alert.read && <b>Nova</b>}</span><p>{alert.message}</p><small>{alert.active ? `Detetado ${formatDate(alert.createdAt)}` : `Resolvido ${formatDate(alert.resolvedAt)}`}</small>{alert.staffNote && <p className="staff-note"><b>{alert.staffNoteBy || "Staff"}</b> · {alert.staffNote}</p>}{editing === alert.id && <form className="inline-note-form" onSubmit={async (event) => { event.preventDefault(); if (await onNote(alert.id, note)) setEditing(null); }}><input value={note} onChange={(event) => setNote(event.target.value)} maxLength="300" placeholder="Nota interna para a staff" autoFocus /><button type="submit" disabled={Boolean(busy)}>Guardar</button><button type="button" onClick={() => setEditing(null)}>Cancelar</button></form>}</div><div className="admin-alert-controls"><span className="admin-alert-state">{alert.active ? "Ação necessária" : "Resolvido"}</span>{!alert.read && <button className="alert-read-button" type="button" disabled={Boolean(busy)} onClick={() => onRead(alert.id)}>{busy === `alert:${alert.id}` ? "A guardar..." : "Marcar como lida"}</button>}<button className="text-action" type="button" onClick={() => { setEditing(alert.id); setNote(alert.staffNote || ""); }}>Nota interna</button></div></article>)}{!filtered.length && <div className="alerts-empty"><strong>Sem notificações neste filtro</strong><span>Os novos eventos surgem aqui automaticamente.</span></div>}</div>
+    <div className="alerts-list">{filtered.map((alert) => <article className={`admin-alert is-${alert.severity} ${alert.active ? "is-active" : "is-resolved"} ${alert.read ? "is-read" : "is-unread"}`} key={alert.id}><span className="admin-alert-mark" aria-hidden="true">{alert.active ? "!" : "✓"}</span><div><span className="alert-title-line"><strong>{alert.type === "query" ? "ServerQuery" : alert.type === "security" ? "Segurança" : alert.type === "maintenance" ? "Manutenção" : "Sincronização"}</strong>{!alert.read && <b>Nova</b>}</span><p>{alert.message}</p><small>{alert.active ? `Detetado ${formatDate(alert.createdAt)}` : `Resolvido ${formatDate(alert.resolvedAt)}`}</small>{alert.staffNote && <p className="staff-note"><b>{alert.staffNoteBy || "Staff"}</b> · {alert.staffNote}</p>}{editing === alert.id && <form className="inline-note-form" onSubmit={async (event) => { event.preventDefault(); if (await onNote(alert.id, note)) setEditing(null); }}><input value={note} onChange={(event) => setNote(event.target.value)} maxLength="300" placeholder="Nota interna para a equipa" autoFocus /><button type="submit" disabled={Boolean(busy)}>Guardar</button><button type="button" onClick={() => setEditing(null)}>Cancelar</button></form>}</div><div className="admin-alert-controls"><span className="admin-alert-state">{alert.active ? "Ação necessária" : "Resolvido"}</span>{!alert.read && <button className="alert-read-button" type="button" disabled={Boolean(busy)} onClick={() => onRead(alert.id)}>{busy === `alert:${alert.id}` ? "A guardar..." : "Marcar como lida"}</button>}<button className="text-action" type="button" onClick={() => { setEditing(alert.id); setNote(alert.staffNote || ""); }}>Nota interna</button></div></article>)}{!filtered.length && <div className="alerts-empty"><strong>Sem notificações neste filtro</strong><span>Os novos eventos surgem aqui automaticamente.</span></div>}</div>
   </section>;
 }
 
 function AdminDashboard({ data, busy, error, diagnostics, onRunDiagnostics, onRefresh, actionBusy, actionMessage, onReadAlert, onNoteAlert, onNoteIncident, onMaintenance, onCreateBackup, onRevokeSession, onDeleteRoom, onImportRooms, onRecoverRoom, confirmAction }) {
+  const [section, setSection] = useState("overview");
   if (!data && busy) return <AdminSkeleton />;
   if (!data) return <section className="panel admin-unavailable"><p className="eyebrow">Administração</p><h2>Não foi possível abrir a supervisão</h2><p>{error || "Volta a tentar dentro de alguns instantes."}</p><button className="primary-button" type="button" onClick={() => onRefresh(true)}>Tentar novamente</button></section>;
 
@@ -558,31 +559,62 @@ function AdminDashboard({ data, busy, error, diagnostics, onRunDiagnostics, onRe
   const activeAlerts = (data.alerts || []).filter((alert) => alert.active).length;
   const unsyncedRooms = Number(data.counts?.unsynchronizedRooms) || 0;
   const failures = Number(data.counts?.failures24h) || 0;
-  return <div className="admin-dashboard">
+  const sections = [
+    { id: "overview", label: "Vista geral" },
+    { id: "rooms", label: "Salas" },
+    { id: "sessions", label: "Sessões" },
+    { id: "audit", label: "Auditoria" },
+    { id: "system", label: "Sistema" }
+  ];
+  const queryOnline = data.health?.queryOnline;
+  const connectionLabel = error ? "Por confirmar" : queryOnline === true ? "Operacional" : queryOnline === false ? "Indisponível" : "Sem dados";
+  return <div className="admin-dashboard admin-workspace">
     <section className="admin-heading" aria-labelledby="admin-title">
-      <div className="admin-heading-copy"><p className="admin-heading-kicker"><span aria-hidden="true" />Centro de operações</p><h2 id="admin-title">Administração e segurança</h2><p>{canManage ? "Supervisão do TeamSpeak, acessos e infraestrutura num único painel." : "Supervisão em modo de leitura. Os endereços de rede aparecem anonimizados."}</p></div>
-      <div className="admin-heading-side"><div className="admin-command-state"><span className="command-state-dot" aria-hidden="true" /><div><strong>Monitorização ativa</strong><small>Atualização automática a cada 30 segundos</small></div></div><div className="admin-heading-actions"><span className={`readonly-badge ${canManage ? "is-manage" : ""}`}>{canManage ? "Acesso Fundador" : "Só leitura"}</span><button className="refresh-button" type="button" onClick={() => onRefresh(true)} disabled={busy || Boolean(actionBusy)}><span aria-hidden="true">↻</span>{busy ? "A atualizar..." : "Atualizar"}</button></div></div>
+      <div className="admin-heading-copy"><p className="admin-heading-kicker">LegendZ TeamSpeak</p><h2 id="admin-title">Administração</h2><p>{canManage ? "Gestão de salas, acessos e serviços." : "Acesso de consulta. Os endereços de rede são anonimizados."}</p></div>
+      <div className="admin-heading-side"><div className="admin-heading-actions"><span className="readonly-badge">{canManage ? "Fundador" : "Staff · Consulta"}</span><button className="refresh-button" type="button" onClick={() => onRefresh(true)} disabled={busy || Boolean(actionBusy)}>{busy ? "A atualizar…" : "Atualizar dados"}</button></div><p className="admin-last-refresh">Última atualização: {formatDate(data.fetchedAt)}</p></div>
     </section>
     {error && <div className="admin-warning" role="status">{error} A mostrar os últimos dados disponíveis.</div>}
-    {actionMessage.text && <div className={`admin-action-message is-${actionMessage.type}`} role="status">{actionMessage.text}</div>}
-    <nav className="admin-command-bar" aria-label="Atalhos da administração"><span><b>{activeAlerts + unsyncedRooms + failures}</b> prioridades</span><a href="#admin-alerts">Alertas <b>{activeAlerts}</b></a><a href="#admin-rooms">Salas <b>{unsyncedRooms}</b></a>{canManage && <a href="#admin-diagnostics">Diagnóstico</a>}<a href="#admin-audit">Auditoria</a></nav>
-    <section className="metric-strip" aria-label="Resumo administrativo">
-      <div className="admin-metric"><span className="metric-index">01</span><span className="metric-dot is-good" /><strong>{data.health?.queryLatencyMs ?? "-"} ms</strong><small>Resposta ServerQuery</small></div>
-      <div className="admin-metric"><span className="metric-index">02</span><span className="metric-dot is-good" /><strong>{data.counts?.activeSessions ?? 0}</strong><small>Sessões web ativas</small></div>
-      <div className={`admin-metric ${data.counts?.unsynchronizedRooms ? "has-alert" : ""}`}><span className="metric-index">03</span><span className={`metric-dot ${data.counts?.unsynchronizedRooms ? "is-alert" : "is-good"}`} /><strong>{data.counts?.activeRooms ?? 0}</strong><small>Salas permanentes</small></div>
-      <div className={`admin-metric ${data.counts?.failures24h ? "has-alert" : ""}`}><span className="metric-index">04</span><span className={`metric-dot ${data.counts?.failures24h ? "is-alert" : "is-good"}`} /><strong>{data.counts?.failures24h ?? 0}</strong><small>Falhas nas últimas 24 h</small></div>
-    </section>
-    {canManage && <DiagnosticsPanel diagnostics={diagnostics} busy={actionBusy} onRun={onRunDiagnostics} />}
-    <AdminAlerts alerts={data.alerts || []} onRead={onReadAlert} onNote={onNoteAlert} busy={actionBusy} />
-    <OperationalChart history={data.history} />
-    <div className="admin-grid">
-      {canManage && <MaintenanceControl maintenance={data.maintenance} busy={actionBusy} onSave={onMaintenance} />}
-      {canManage && <BackupManager backups={data.backups || []} busy={actionBusy} onCreate={onCreateBackup} />}
+    {actionMessage.text && <div className={"admin-action-message is-" + actionMessage.type} role="status">{actionMessage.text}</div>}
+    <div className="admin-workspace-layout">
+      <nav className="admin-workspace-nav" aria-label="Secções da administração">
+        {sections.map(({ id, label }) => <button key={id} type="button" aria-current={section === id ? "page" : undefined} aria-controls={"admin-view-" + id} onClick={() => setSection(id)}>{label}</button>)}
+      </nav>
+      <section id="admin-view-overview" className="admin-workspace-view" hidden={section !== "overview"} aria-label="Vista geral">
+        <h3 className="admin-workspace-title">Vista geral</h3>
+        <dl className="admin-summary" aria-label="Indicadores operacionais">
+          <div className={error || queryOnline === false ? "has-warning" : ""}><dt>TeamSpeak</dt><dd>{connectionLabel}</dd></div>
+          <div className={activeAlerts ? "has-warning" : ""}><dt>Alertas ativos</dt><dd>{activeAlerts}</dd></div>
+          <div className={unsyncedRooms ? "has-warning" : ""}><dt>Salas a rever</dt><dd>{unsyncedRooms}</dd></div>
+          <div className={failures ? "has-warning" : ""}><dt>Falhas nas últimas 24 h</dt><dd>{failures}</dd></div>
+        </dl>
+        <AdminAlerts alerts={data.alerts || []} onRead={onReadAlert} onNote={onNoteAlert} busy={actionBusy} />
+        <OperationalChart history={data.history} />
+      </section>
+      <section id="admin-view-rooms" className="admin-workspace-view" hidden={section !== "rooms"} aria-label="Salas">
+        <h3 className="admin-workspace-title">Salas</h3>
+      <RoomOperations rooms={data.rooms || []} canManage={canManage} busy={actionBusy} onDeleteRoom={onDeleteRoom} onImportRooms={onImportRooms} confirmAction={confirmAction} />
+      {canManage && <RoomRecoveryCenter rooms={data.rooms || []} busy={actionBusy} onRecoverRoom={onRecoverRoom} confirmAction={confirmAction} />}
+      </section>
+      <section id="admin-view-sessions" className="admin-workspace-view" hidden={section !== "sessions"} aria-label="Sessões">
+        <h3 className="admin-workspace-title">Sessões</h3>
+      <section className="panel admin-section sessions-section">
+        <div className="admin-section-head"><div><p className="eyebrow">Acesso web</p><h3>Sessões ativas</h3></div><span className="badge">{data.sessions?.length || 0}</span></div>
+        <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>Utilizador</th><th>Rede</th><th>Última atividade</th><th>Expira</th>{canManage && <th>Ação</th>}</tr></thead><tbody>{(data.sessions || []).map((session) => { const ownSession = Number(session.databaseId) === Number(data.administrator?.databaseId); return <tr key={`${session.databaseId}-${session.createdAt}`}><td><strong>{session.nickname}</strong><small>DB #{session.databaseId}</small></td><td>{session.ip}</td><td>{formatDate(session.lastSeenAt)}</td><td>{formatDate(session.expiresAt)}</td>{canManage && <td><button className="table-action" type="button" disabled={ownSession || Boolean(actionBusy)} title={ownSession ? "A sessão atual está protegida" : "Terminar todas as sessões deste utilizador"} onClick={async () => await confirmAction({ title: "Terminar sessões", message: `Todas as sessões web de ${session.nickname} serão revogadas.`, confirmLabel: "Terminar sessões", danger: true }) && onRevokeSession(session)}>{actionBusy === `session:${session.databaseId}` ? "A terminar..." : ownSession ? "Sessão atual" : "Terminar"}</button></td>}</tr>; })}{!data.sessions?.length && <tr><td colSpan={canManage ? 5 : 4} className="empty-table">Não existem sessões ativas.</td></tr>}</tbody></table></div>
+      </section>
+      </section>
+      <section id="admin-view-audit" className="admin-workspace-view" hidden={section !== "audit"} aria-label="Auditoria">
+        <h3 className="admin-workspace-title">Auditoria</h3>
+      <AuditLog entries={data.audit || []} />
+      <IncidentTimeline incidents={data.history?.incidents || []} busy={actionBusy} onNote={onNoteIncident} canManage={canManage} />
+      </section>
+      <section id="admin-view-system" className="admin-workspace-view" hidden={section !== "system"} aria-label="Sistema">
+        <h3 className="admin-workspace-title">Sistema</h3>
+        <div className="admin-grid">
       <section className="panel admin-section health-section">
-        <div className="admin-section-head"><div><p className="eyebrow">Estado atual</p><h3>Serviços</h3></div><span className="status-chip is-success">Operacional</span></div>
+        <div className="admin-section-head"><div><p className="eyebrow">Estado atual</p><h3>Serviços</h3></div><span className="badge">{connectionLabel}</span></div>
         <dl className="health-list">
           <div><dt>TeamSpeak</dt><dd>{teamSpeak.slotsUsed ?? 0} / {teamSpeak.slotsTotal ?? 0} utilizadores</dd></div>
-          <div><dt>Uptime TeamSpeak</dt><dd>{formatDuration(teamSpeak.uptimeSeconds)}</dd></div>
+          <div><dt>Resposta ServerQuery</dt><dd>{error || data.health?.queryLatencyMs == null ? "Indisponível" : data.health.queryLatencyMs + " ms"}</dd></div><div><dt>Tempo ativo do TeamSpeak</dt><dd>{formatDuration(teamSpeak.uptimeSeconds)}</dd></div>
           <div><dt>Processo web</dt><dd>{formatDuration(data.health?.processUptimeSeconds)}</dd></div>
           <div><dt>Base de dados</dt><dd>{formatBytes(data.health?.databaseBytes)}</dd></div>
           <div><dt>Último backup</dt><dd className={data.health?.backup?.latestAt ? "value-good" : "value-alert"}>{data.health?.backup?.latestAt ? formatDate(data.health.backup.latestAt) : "Pendente"}</dd></div>
@@ -591,21 +623,23 @@ function AdminDashboard({ data, busy, error, diagnostics, onRunDiagnostics, onRe
         </dl>
       </section>
       <section className="panel admin-section rate-section">
-        <div className="admin-section-head"><div><p className="eyebrow">Última hora</p><h3>Pressão dos limites</h3></div><span className="badge">Top {data.busiestBuckets?.length || 0}</span></div>
+        <div className="admin-section-head"><div><p className="eyebrow">Última hora</p><h3>Limites de pedidos</h3></div><span className="badge">Top {data.busiestBuckets?.length || 0}</span></div>
         <div className="rate-list">{(data.busiestBuckets || []).map((item, index) => <div key={`${item.kind}-${item.address}-${index}`}><span><strong>{item.kind}</strong><small>{item.address}</small></span><b>{item.count}</b></div>)}{!data.busiestBuckets?.length && <p className="empty-admin-row">Sem atividade limitada na última hora.</p>}</div>
       </section>
-      <section className="panel admin-section sessions-section">
-        <div className="admin-section-head"><div><p className="eyebrow">Acesso web</p><h3>Sessões ativas</h3></div><span className="badge">{data.sessions?.length || 0}</span></div>
-        <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>Utilizador</th><th>Rede</th><th>Última atividade</th><th>Expira</th>{canManage && <th>Ação</th>}</tr></thead><tbody>{(data.sessions || []).map((session) => { const ownSession = Number(session.databaseId) === Number(data.administrator?.databaseId); return <tr key={`${session.databaseId}-${session.createdAt}`}><td><strong>{session.nickname}</strong><small>DB #{session.databaseId}</small></td><td>{session.ip}</td><td>{formatDate(session.lastSeenAt)}</td><td>{formatDate(session.expiresAt)}</td>{canManage && <td><button className="table-action" type="button" disabled={ownSession || Boolean(actionBusy)} title={ownSession ? "A tua sessão está protegida" : "Terminar todas as sessões deste utilizador"} onClick={async () => await confirmAction({ title: "Terminar sessões", message: `Todas as sessões web de ${session.nickname} serão revogadas.`, confirmLabel: "Terminar sessões", danger: true }) && onRevokeSession(session)}>{actionBusy === `session:${session.databaseId}` ? "A terminar..." : ownSession ? "Sessão atual" : "Terminar"}</button></td>}</tr>; })}{!data.sessions?.length && <tr><td colSpan={canManage ? 5 : 4} className="empty-table">Não existem sessões ativas.</td></tr>}</tbody></table></div>
+        </div>
+        {canManage && <div className="admin-founder-tools">
+          <h4>Ferramentas do Fundador</h4>
+          <DiagnosticsPanel diagnostics={diagnostics} busy={actionBusy} onRun={onRunDiagnostics} />
+          <div className="admin-grid">
+            <MaintenanceControl maintenance={data.maintenance} busy={actionBusy} onSave={onMaintenance} />
+            <BackupManager backups={data.backups || []} busy={actionBusy} onCreate={onCreateBackup} />
+          </div>
+        </div>}
       </section>
-      <RoomOperations rooms={data.rooms || []} canManage={canManage} busy={actionBusy} onDeleteRoom={onDeleteRoom} onImportRooms={onImportRooms} confirmAction={confirmAction} />
-      {canManage && <RoomRecoveryCenter rooms={data.rooms || []} busy={actionBusy} onRecoverRoom={onRecoverRoom} confirmAction={confirmAction} />}
-      <IncidentTimeline incidents={data.history?.incidents || []} busy={actionBusy} onNote={onNoteIncident} canManage={canManage} />
-      <AuditLog entries={data.audit || []} />
     </div>
-    <p className="admin-updated">Dados atualizados em {formatDate(data.fetchedAt)}.</p>
   </div>;
 }
+
 
 function Footer() {
   return <footer className="footer">
@@ -814,7 +848,7 @@ function App() {
       <nav className="panel-links" aria-label="Navegação LegendZ"><a href="/">Início</a><a href="/status/">Estado</a><a href="/bans/">Bans</a></nav>
       <div className="header-actions"><ThemeToggle theme={theme} onToggle={() => setTheme(theme === "dark" ? "light" : "dark")} />{auth.authenticated && <button className="logout-button" type="button" onClick={logout}>Sair</button>}<StatusPill auth={auth} /></div>
     </header>
-    <section className="intro-bar" aria-label="Resumo do painel"><div><strong>1–4</strong><span>subsalas por espaço</span></div><div><strong>1</strong><span>sala por utilizador</span></div><div><strong>Auto</strong><span>Channel Admin</span></div><p>Gere os teus grupos e a tua sala com confirmação segura através do TeamSpeak.</p></section>
+    {!(auth.authenticated && auth.isAdmin && view === "admin") && <section className="intro-bar" aria-label="Resumo do painel"><div><strong>1–4</strong><span>subsalas por espaço</span></div><div><strong>1</strong><span>sala por utilizador</span></div><div><strong>Auto</strong><span>Channel Admin</span></div><p>Gere os teus grupos e a tua sala com confirmação segura através do TeamSpeak.</p></section>}
     <MaintenanceBanner maintenance={auth.maintenance} />
     {!auth.loading && !auth.authenticated && <AuthPanel auth={auth} onAuthenticated={refreshAll} />}
     {auth.loading && <section className="panel loading-panel"><span className="loader" /><strong>A preparar o painel...</strong></section>}
